@@ -67,7 +67,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         ]
     )
     # Register main script as frontend resource
-    add_extra_js_url(hass, FRONTEND_SCRIPT_URL)
+    add_extra_js_url(hass, FRONTEND_SCRIPT_URL + "?rw=1")
 
     # Register icon view, aka list when typing icon name
     hass.http.register_view(IconListView(hass))

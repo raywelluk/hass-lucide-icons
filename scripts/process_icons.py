@@ -8,7 +8,7 @@ import sys
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from tabnanny import verbose
+
 
 import requests
 from lxml import etree
@@ -80,7 +80,8 @@ def download_and_extract(version: Version, workspace: Path) -> Path:
 
     if not zip_path.exists():
         print(f"Downloading {version.url}...")
-        r = requests.get(version.url)
+        r = requests.get(version.url, timeout=120)
+        r.raise_for_status()
         zip_path.write_bytes(r.content)
 
     if raw_output.exists():
@@ -92,81 +93,69 @@ def download_and_extract(version: Version, workspace: Path) -> Path:
     return raw_output / "icons"
 
 
+SIZES = (24, 36, 48)
+SVG = "{http://www.w3.org/2000/svg}"
+
+
 def run_inkscape(icon_dir: Path):
-    print("Running Inkscape processing (this may take a while)...")
+    # Keep the input files untouched. Process bounded batches without a shell.
+    actions = ("select-all;selection-ungroup;select-all;selection-ungroup;"
+               "select-all;object-stroke-to-path;object-set-attribute:stroke-width,0;"
+               "path-union;object-set-attribute:stroke-width,0;")
+    files = sorted(icon_dir.glob("*.svg"))
+    for i in range(0, len(files), 100):
+        subprocess.run(["inkscape", "--actions=" + actions, "--export-plain-svg",
+                        "--export-type=svg", "--export-overwrite",
+                        *[str(f.resolve()) for f in files[i:i + 100]]],
+                       check=True, timeout=300)
 
-    cmd = 'inkscape --actions="select-all;selection-ungroup;select-all;selection-ungroup;select-all;object-stroke-to-path;object-set-attribute:stroke-width,0;path-union;object-set-attribute:stroke-width,0;" --export-plain-svg --export-type=svg --export-overwrite *.svg'
 
-    try:
-        subprocess.run(cmd, cwd=icon_dir, shell=True, check=True)
-    except subprocess.CalledProcessError as e:
-        print(f"Inkscape failed: {e}")
-        sys.exit(1)
-
-
-def process_svg(workspace: Path, icon_dir: Path):
-    print("Processing XML and merging metadata...")
-    output_dir = workspace / "output"
-
-    if output_dir.exists():
-        shutil.rmtree(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    files = [file for file in icon_dir.glob("*.svg")]
-
-    for file in files:
-        icon_name = file.stem
-        metadata_json = icon_dir / f"{icon_name}.json"
-
-        icon_destination = output_dir / file.name
-
-        with open(metadata_json, "r") as j:
-            metadata = json.load(j)
-
-        parser = etree.XMLParser(remove_blank_text=True)
-        try:
-            tree = etree.parse(file, parser)
+def build_icons(workspace: Path, source: Path):
+    files = sorted(source.glob("*.svg"))
+    if not files:
+        raise ValueError("Lucide source directory has no SVG files")
+    out = workspace / "output"
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    parser = etree.XMLParser(resolve_entities=False, no_network=True)
+    for size in SIZES:
+        stage = workspace / f"width-{size}"
+        if stage.exists():
+            shutil.rmtree(stage)
+        stage.mkdir()
+        width = format(24 / size, ".10g")
+        for file in files:
+            tree = etree.parse(str(file), parser)
             root = tree.getroot()
-
-            attribs_to_remove = [
-                "version",
-                "id",
-                "stroke",
-                "stroke-width",
-                "stroke-linecap",
-                "stroke-linejoin",
-            ]
-            for attr in attribs_to_remove:
-                if attr in root.attrib:
-                    del root.attrib[attr]
-
-            root.set("fill", "currentColor")
-
-            root.set("tags", ",".join(metadata.get("tags", [])))
-            root.set("categories", ",".join(metadata.get("categories", [])))
-
-            for defs in root.findall(".//{http://www.w3.org/2000/svg}defs"):
-                root.remove(defs)
-
-            for path in root.findall(".//{http://www.w3.org/2000/svg}path"):
-                if "id" in path.attrib:
-                    del path.attrib["id"]
-                if "style" in path.attrib:
-                    del path.attrib["style"]
-                if "stroke-width" in path.attrib:
-                    del path.attrib["stroke-width"]
-
-            tree.write(
-                icon_destination,
-                pretty_print=True,
-                xml_declaration=False,
-                encoding="utf-8",
-            )
-
-        except Exception as e:
-            print(f"Error processing {file}: {e}")
-
-    return output_dir
+            if root.get("viewBox", "").split() != ["0", "0", "24", "24"]:
+                raise ValueError(f"Unexpected viewBox in {file}")
+            root.set("stroke-width", width)
+            for element in root.iterdescendants():
+                if "stroke-width" in element.attrib:
+                    element.set("stroke-width", width)
+            tree.write(str(stage / file.name), encoding="utf-8")
+        run_inkscape(stage)
+        for file in files:
+            svg = etree.parse(str(stage / file.name), parser).getroot()
+            paths = list(svg.iter(SVG + "path"))
+            if len(paths) != 1 or not paths[0].get("d") or paths[0].get("transform"):
+                raise ValueError(f"Expected one flattened path in {file} at {size}px")
+            dest = out / file.name
+            if size == 24:
+                meta_file = file.with_suffix(".json")
+                meta = json.loads(meta_file.read_text()) if meta_file.exists() else {}
+                icon = etree.Element(SVG + "svg", nsmap={None: SVG[1:-1]})
+                icon.set("viewBox", "0 0 24 24")
+                icon.set("fill", "currentColor")
+                for attr in ("tags", "categories"):
+                    icon.set(attr, ",".join(meta.get(attr, [])))
+                etree.SubElement(icon, SVG + "path", d=paths[0].get("d"))
+            else:
+                icon = etree.parse(str(dest), parser).getroot()
+                icon[0].set(f"data-d-{size}", paths[0].get("d"))
+            etree.ElementTree(icon).write(str(dest), encoding="utf-8")
+    return out
 
 
 def main():
@@ -176,9 +165,7 @@ def main():
     workspace = setup_version_workspace(version)
 
     icon_dir = download_and_extract(version, workspace)
-    run_inkscape(icon_dir)
-
-    output_dir = process_svg(workspace, icon_dir)
+    output_dir = build_icons(workspace, icon_dir)
 
     shutil.copytree(output_dir, DESTINATION, dirs_exist_ok=True)
 

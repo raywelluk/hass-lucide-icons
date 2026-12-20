@@ -1,50 +1,41 @@
-const DOMAIN = "lucide_icons";
-
-// Icon store to store already fetched and loaded icons
-const LUCIDE_STORE = {};
-
-async function getIcon(name) {
-
-    let icon = undefined;
-
-    if (LUCIDE_STORE[name] !== undefined) {
-        icon = LUCIDE_STORE[name];
-    } else {
-        const response = await fetch(`/${DOMAIN}/icons/${name}.svg`);
-
-        if (!response.ok) return {};
-        icon = await response.text();
-        icon = extractPath(icon);
-        LUCIDE_STORE[name] = icon;
+// Raywell fork of karlis-vagalis/hass-lucide-icons. See LICENSE.
+(() => {
+  const domain = "lucide_icons";
+  const cache = new Map();
+  async function load(name) {
+    const response = await fetch("/" + domain + "/icons/" + encodeURIComponent(name) + ".svg?rw=1");
+    if (!response.ok) throw new Error("Lucide icon missing");
+    const svg = new DOMParser().parseFromString(await response.text(), "image/svg+xml");
+    const path = svg.querySelector("svg > path");
+    if (!path || !path.hasAttribute("d")) throw new Error("Invalid Lucide icon");
+    return path;
+  }
+  async function getIcon(name, size) {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return {};
+    if (!cache.has(name)) cache.set(name, load(name));
+    try {
+      const path = await cache.get(name);
+      return {path: path.getAttribute("data-d-" + size) || path.getAttribute("d"),
+              viewBox: "0 0 24 24"};
+    } catch {
+      cache.delete(name);
+      return {};
     }
-    
-    return {
-        "path": icon,
-        "viewBox": "0 0 24 24",
-    };
-}
-
-async function getIconList() {
-    const data = await fetch(`/${DOMAIN}/list`);
-    const text = await data.text();
-    return JSON.parse(text);
-}
-
-function extractPath(svg) {
-    var tmp = document.createElement('div');
-    tmp.innerHTML = svg;
-    var d = tmp.querySelector("svg").querySelector("path").getAttribute("d");
-    return d;
-}
-
-window.customIcons = window.customIcons || {};
-window.customIcons["lucide"] = { getIcon, getIconList };
-
-window.customIconsets = window.customIconsets || {};
-window.customIconsets["lucide"] = getIcon;
-
-console.info(
-    `%c lucide-icons %c | Version v1.0 `,
-    "color: white; font-weight: bold; background: #FF4F00",
-    "color: white; font-weight: bold; background: #FF4F00",
-);
+  }
+  let listing;
+  async function getIconList() {
+    if (!listing) listing = fetch("/" + domain + "/list").then(response => {
+      if (!response.ok) throw new Error("Lucide list unavailable");
+      return response.json();
+    }).catch(error => {listing = undefined; throw error;});
+    return listing;
+  }
+  window.customIcons = window.customIcons || {};
+  window.customIconsets = window.customIconsets || {};
+  for (const size of [24, 36, 48]) {
+    const prefix = size === 24 ? "lucide" : "lucide" + size;
+    const handler = name => getIcon(name, size);
+    window.customIcons[prefix] = {getIcon: handler, getIconList};
+    window.customIconsets[prefix] = handler;
+  }
+})();
