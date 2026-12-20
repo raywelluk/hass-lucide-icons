@@ -1,6 +1,6 @@
 // Raywell fork of karlis-vagalis/hass-lucide-icons. See LICENSE.
 (() => {
-  const domain = "lucide_icons";
+  const domain = "raywell_lucide";
   const cache = new Map();
   async function load(name) {
     const response = await fetch("/" + domain + "/icons/" + encodeURIComponent(name) + ".svg?rw=1");
@@ -33,7 +33,7 @@
   window.customIcons = window.customIcons || {};
   window.customIconsets = window.customIconsets || {};
   for (const size of [24, 36, 48]) {
-    const prefix = size === 24 ? "lucide" : "lucide" + size;
+    const prefix = size === 24 ? "rwl" : "rwl" + size;
     const handler = name => getIcon(name, size);
     window.customIcons[prefix] = {getIcon: handler, getIconList};
     window.customIconsets[prefix] = handler;

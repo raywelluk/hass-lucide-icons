@@ -16,7 +16,7 @@ from lxml import etree
 GITHUB_REPO = "lucide-icons/lucide"
 ROOT = Path(__file__).parents[1]
 WORKSPACE = ROOT / ".tmp"
-DESTINATION = ROOT / "custom_components/lucide_icons/data/icons"
+DESTINATION = ROOT / "custom_components/raywell_lucide/data/icons"
 
 
 @dataclass

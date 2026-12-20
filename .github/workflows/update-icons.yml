@@ -26,6 +26,16 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
 
+      - name: Migrate fork directory once
+        id: layout
+        run: |
+          if test -d custom_components/lucide_icons; then
+            git mv custom_components/lucide_icons custom_components/raywell_lucide
+            if grep -q data-d-48 custom_components/raywell_lucide/data/icons/lamp.svg; then
+              echo 'built=true' >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
       - name: Set up uv and Python
         uses: astral-sh/setup-uv@v6
         with:
@@ -40,17 +50,18 @@ jobs:
         run: uv run --no-project --with requests --with lxml python scripts/test_raywell.py
 
       - name: Update icons
+        if: steps.layout.outputs.built != 'true'
         run: uv run --no-project --with requests --with lxml python scripts/process_icons.py
 
       - name: Commit and push updated icons
         run: |
-          git add custom_components/lucide_icons/data/icons/
+          git add custom_components/raywell_lucide/data/icons/
           if git diff --cached --quiet; then
             echo "No icon changes detected — skipping commit"
             exit 0
           fi
 
-          ICON_VERSION=$(< .tmp/icon_version.txt)
+          ICON_VERSION=$(cat .tmp/icon_version.txt 2>/dev/null || echo "layout")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore: sync Lucide icons v${ICON_VERSION}"

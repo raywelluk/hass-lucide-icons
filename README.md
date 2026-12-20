@@ -4,14 +4,14 @@ A fork of [hass-lucide-icons](https://github.com/karlis-vagalis/hass-lucide-icon
 
 | Icon size | Example |
 | --- | --- |
-| 24px | `lucide:lamp` |
-| 36px | `lucide36:lamp` |
-| 48px | `lucide48:lamp-wall-down` |
+| 24px | `rwl:lamp` |
+| 36px | `rwl36:lamp` |
+| 48px | `rwl48:lamp-wall-down` |
 
 Choose the prefix matching the rendered width. Paths scale proportionally at other sizes. The integration does not modify native icons or patch the frontend.
 
 ## Installation
 
-After a successful **Update Lucide icons** build, add `raywelluk/hass-lucide-icons` as a custom Integration repository in Marketplace or HACS. The fork shares the upstream `lucide_icons` domain. Back up your configuration and switch providers before installing. Do not manage the same directory with two updaters.
+Add `raywelluk/hass-lucide-icons` as an Integration repository in Marketplace or HACS. Install **Raywell Lucide Icons**, then add it in Devices & services. Restart Home Assistant if required and refresh the browser. The domain `raywell_lucide` and the three icon prefixes are separate from the upstream pack. Both can stay installed.
 
-Install the generated revision, restart Home Assistant and add **Raywell Lucide Icons** if there is no existing entry. Refresh the browser before testing. See [build and recovery](RAYWELL.md) and [licence](LICENSE).
+See [build and recovery](RAYWELL.md) and [licence](LICENSE).

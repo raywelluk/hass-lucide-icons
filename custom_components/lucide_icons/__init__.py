@@ -12,7 +12,7 @@ from homeassistant.helpers.typing import ConfigType
 
 _LOGGER = logging.getLogger(__name__)
 
-DOMAIN = "lucide_icons"
+DOMAIN = "raywell_lucide"
 SCRIPT_NAME = "main.js"
 
 FRONTEND_SCRIPT_URL = f"/{DOMAIN}/{SCRIPT_NAME}"
@@ -26,7 +26,7 @@ CONFIG_SCHEMA = config_validation.empty_config_schema(DOMAIN)
 class IconListView(HomeAssistantView):
     url = LIST_URL
     requires_auth = False
-    name = "api:lucide_icons:list"
+    name = "api:raywell_lucide:list"
 
     def __init__(self, hass: HomeAssistant):
         self._hass = hass
