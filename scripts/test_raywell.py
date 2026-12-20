@@ -8,6 +8,7 @@ with TemporaryDirectory() as tmp:
     source = work / 'input'
     source.mkdir()
     (source / 'line.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12H22"/></svg>')
+    (source / "mixed.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12H22"/><circle cx="12" cy="5" r="1" fill="currentColor"/></svg>')
     output = build_icons(work, source)
     icon = etree.parse(str(output / 'line.svg')).getroot()
     for size in SIZES:

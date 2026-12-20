@@ -101,7 +101,7 @@ def run_inkscape(icon_dir: Path):
     # Keep the input files untouched. Process bounded batches without a shell.
     actions = ("select-all;selection-ungroup;select-all;selection-ungroup;"
                "select-all;object-stroke-to-path;object-set-attribute:stroke-width,0;"
-               "path-union;object-set-attribute:stroke-width,0;")
+               "select-all;selection-ungroup;select-all;selection-ungroup;select-all;path-union;object-set-attribute:stroke-width,0;")
     files = sorted(icon_dir.glob("*.svg"))
     for i in range(0, len(files), 100):
         subprocess.run(["inkscape", "--actions=" + actions, "--export-plain-svg",
