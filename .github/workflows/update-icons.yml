@@ -51,6 +51,8 @@ jobs:
 
       - name: Update icons
         if: steps.layout.outputs.built != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: uv run --no-project --with requests --with lxml python scripts/process_icons.py
 
       - name: Commit and push updated icons

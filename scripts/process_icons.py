@@ -39,8 +39,24 @@ def get_latest_valid_release() -> Version:
     print("Searching for latest release with valid assets...")
     url = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
 
+    headers = {"Accept": "application/vnd.github+json"}
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
     try:
-        resp = requests.get(url)
+        resp = requests.get(url, headers=headers, timeout=30)
+        if resp.status_code == 429 or (
+            resp.status_code == 403
+            and (resp.headers.get("X-RateLimit-Remaining") == "0"
+                 or resp.headers.get("Retry-After"))
+        ):
+            print("GitHub API rate limit reached; leaving existing icons unchanged.")
+            if resp.headers.get("Retry-After"):
+                print(f"Retry after {resp.headers['Retry-After']} seconds.")
+            elif resp.headers.get("X-RateLimit-Reset"):
+                print(f"Rate limit resets at Unix time {resp.headers['X-RateLimit-Reset']}.")
+            sys.exit(1)
         resp.raise_for_status()
         releases = resp.json()
     except Exception as e:
